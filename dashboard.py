@@ -379,7 +379,7 @@ if uploaded_file or os.path.exists(DEFAULT_FILE):
                             fig_line_dist = px.line(trend_dist, x='月份', y='出库数', color='经销商名称', markers=True)
                             
                             # Styling (Match Province Chart)
-                            fig_line_dist.update_traces(line=dict(width=3), hovertemplate='%{y:.0f}')
+                            fig_line_dist.update_traces(line=dict(width=3), hovertemplate='月份: %{x}<br>出库数: %{y:.0f}')
                             
                             # Annotations for End Labels
                             last_points_d = trend_dist.sort_values('Month_Num').groupby('经销商名称').last().reset_index()
@@ -436,6 +436,8 @@ if uploaded_file or os.path.exists(DEFAULT_FILE):
                     
                 st.subheader("🌍 省区排名")
                 prov_rank = df.groupby('省区')['总出库数'].sum().sort_values(ascending=False).reset_index()
+                # Convert floats to ints for display
+                prov_rank['总出库数'] = prov_rank['总出库数'].astype(int)
                 st.dataframe(prov_rank, use_container_width=True)
 
             # === TAB 3: ABCD ANALYSIS ===
@@ -478,7 +480,7 @@ if uploaded_file or os.path.exists(DEFAULT_FILE):
                         curr = q4_counts.get(cls_label, 0)
                         prev = q3_counts.get(cls_label, 0)
                         delta = curr - prev
-                        col.metric(f"{cls_label}类门店 (Q4)", f"{curr}", f"{delta} (环比)")
+                        col.metric(f"{cls_label}类门店 (Q4)", f"{curr:.0f}", f"{delta:.0f} (环比)")
                         
                     render_metric(c1, 'A')
                     render_metric(c2, 'B')
@@ -515,8 +517,8 @@ if uploaded_file or os.path.exists(DEFAULT_FILE):
                                                category_orders={"Class": ["A", "B", "C", "D"]},
                                                color_discrete_map={'A':'#52C41A', 'B':'#1890FF', 'C':'#FAAD14', 'D':'#FF4D4F'},
                                                text='Count')
-                    fig_bar_prov_class.update_traces(textposition='inside')
-                    fig_bar_prov_class.update_layout(yaxis_title="门店数量", xaxis_title="省区")
+                    fig_bar_prov_class.update_traces(textposition='inside', texttemplate='%{text:.0f}', hovertemplate='省区: %{x}<br>数量: %{y:.0f}')
+                    fig_bar_prov_class.update_layout(yaxis_title="门店数量", xaxis_title="省区", yaxis=dict(tickformat=",d"))
                     st.plotly_chart(fig_bar_prov_class, use_container_width=True)
                     
                     st.markdown("---")
@@ -538,7 +540,7 @@ if uploaded_file or os.path.exists(DEFAULT_FILE):
                     
                     # Summary of Changes
                     change_counts = df['变动类型'].value_counts()
-                    st.info(f"📊 变动概览: 升级 {change_counts.get('升级 ⬆️', 0)} 家 | 降级 {change_counts.get('降级 ⬇️', 0)} 家 | 持平 {change_counts.get('持平', 0)} 家")
+                    st.info(f"📊 变动概览: 升级 {change_counts.get('升级 ⬆️', 0):.0f} 家 | 降级 {change_counts.get('降级 ⬇️', 0):.0f} 家 | 持平 {change_counts.get('持平', 0):.0f} 家")
                     
                     # Detailed Table
                     # Filters
@@ -551,6 +553,13 @@ if uploaded_file or os.path.exists(DEFAULT_FILE):
                         view_df = view_df[view_df['省区'] == filter_prov]
                     if filter_change != '全部':
                         view_df = view_df[view_df['变动类型'] == filter_change]
+                    
+                    # Round Avg columns for display
+                    view_df['Q3_Avg'] = view_df['Q3_Avg'].round(1) # Keep 1 decimal for avg score or 0? User said "ALL data no decimal". Let's do 0 or 1?
+                    # "≥4 is A". If 3.9 appears as 4, it's confusing. But user said "No decimal".
+                    # Let's follow instruction strictly: round(0) for display.
+                    view_df['Q3_Avg'] = view_df['Q3_Avg'].round(0).astype(int)
+                    view_df['Q4_Avg'] = view_df['Q4_Avg'].round(0).astype(int)
                         
                     st.dataframe(
                         view_df[['省区', '经销商名称', '门店名称', 'Class_Q3', 'Class_Q4', '变动类型', 'Q3_Avg', 'Q4_Avg']],
